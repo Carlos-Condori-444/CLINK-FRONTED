@@ -7,9 +7,10 @@ Implementado en `feacture/dashboard` a partir del informe `ModeloInforme_v2.pdf`
 - `/dashboard`: bienvenida, métricas acumuladas, dispositivos, fuentes y cinco enlaces recientes.
 - `/dashboard/enlaces`: creación con formulario reactivo, búsqueda por nombre/URL/alias/canal, filtro por estado, paginación de ocho registros, copia y eliminación confirmada.
 - `/dashboard/estadisticas`: métricas acumuladas de los enlaces actuales; los QR independientes y los enlaces eliminados no se incluyen en los clics de enlaces.
-- `/dashboard/qr`: consulta de QR existentes y descarga autenticada de PNG. No incluye generación de nuevos QR.
+- `/dashboard/qr`: consulta, creación por tipo y descarga autenticada de PNG, con controles por plan.
+- `/dashboard/etiquetas` y `/dashboard/campanas`: creación, listado y asignación para Premium; acceso bloqueado en Free.
 
-La interfaz incluye carga, cuenta vacía, errores y reintento, y menú adaptable a móvil. No hay cobros, cambio de plan ni módulos de campañas, etiquetas o administración en esta entrega.
+La interfaz incluye carga, cuenta vacía, errores y reintento, y menú adaptable a móvil. No hay cobros, cambio de plan ni panel de administración. Las reglas del frontend y sus dependencias del servidor están en [reglas de planes](reglas-planes.md).
 
 ## Actualización reactiva
 
@@ -52,7 +53,7 @@ La URL base se toma de `environment.apiUrl`. El id necesario para consultar el p
 
 Los clics por dispositivo se calculan con los contadores de enlaces; las fuentes se obtienen del endpoint de estadísticas de cada enlace. Si fallan las fuentes, se informa su indisponibilidad y se conserva el resto del dashboard. Si falla la carga principal, se muestra un error y se bloquea la creación.
 
-El consumo combina enlaces no eliminados y QR activos y se compara con `limiteRecursos` del perfil. La API sigue siendo responsable de autorizar y validar cada operación. Una fecha vencida se muestra como expirada aunque la API todavía devuelva estado ACTIVO; esta evaluación se renueva al cargar los datos.
+El consumo combina enlaces activos no vencidos y QR independientes activos. Free queda limitado a diez (o un límite menor del perfil), mientras Premium se muestra sin límite funcional en el cliente. La API sigue siendo responsable de autorizar y validar cada operación. Una fecha vencida se muestra como expirada aunque la API todavía devuelva estado ACTIVO; esta evaluación se renueva al cargar los datos.
 
 ## Puntos pendientes del backend
 

@@ -30,7 +30,9 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', data: { vista: 'resumen' }, loadComponent: () => import('./features/dashboard/dashboard-page.component').then(m => m.DashboardPageComponent) },
       { path: 'enlaces', data: { vista: 'enlaces' }, loadComponent: () => import('./features/dashboard/dashboard-page.component').then(m => m.DashboardPageComponent) },
       { path: 'estadisticas', data: { vista: 'estadisticas' }, loadComponent: () => import('./features/dashboard/dashboard-page.component').then(m => m.DashboardPageComponent) },
-      { path: 'qr', data: { vista: 'qr' }, loadComponent: () => import('./features/dashboard/dashboard-page.component').then(m => m.DashboardPageComponent) }
+      { path: 'qr', data: { vista: 'qr' }, loadComponent: () => import('./features/dashboard/dashboard-page.component').then(m => m.DashboardPageComponent) },
+      { path: 'etiquetas', data: { tipo: 'etiquetas' }, loadComponent: () => import('./features/dashboard/components/organizacion.component').then(m => m.OrganizacionComponent) },
+      { path: 'campanas', data: { tipo: 'campanas' }, loadComponent: () => import('./features/dashboard/components/organizacion.component').then(m => m.OrganizacionComponent) }
     ]
   },
 

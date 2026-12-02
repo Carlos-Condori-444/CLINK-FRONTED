@@ -88,6 +88,7 @@ describe('Dashboard: API y reglas del negocio', () => {
     expect(data.error()).toContain('Vuelve a iniciar sesión');
   });
   it('crea y elimina usando los endpoints autenticados sin ids de usuario en la ruta', () => {
+    data.perfil.set(perfil as NonNullable<ReturnType<typeof data.perfil>>);
     data.crear({ urlOriginal: enlace.urlOriginal, alias: 'promo' }).subscribe();
     const request = http.expectOne(`${api}/enlaces`);
     expect(request.request.method).toBe('POST');

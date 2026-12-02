@@ -1,0 +1,12 @@
+:host { display:block; color:#262a3e; }
+header { margin-bottom:24px; h1 { font-size:27px; font-weight:650; } p { color:#73788c; font-size:13px; } }
+.panel { padding:24px; border:1px solid #e8eaf2; border-radius:12px; background:white; h2 { font-size:17px; margin-bottom:16px; } }
+.organization-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+label { display:block; margin:14px 0 6px; font-size:13px; }
+input,select,textarea,button { font-size:13px; }
+.btn-primary { background:#7154ce; border-color:#7154ce; &:hover:not(:disabled) { background:#6044b9; border-color:#6044b9; } }
+ul { list-style:none; padding:0; margin:18px 0 0; li { padding:14px 0; border-bottom:1px solid #eceef5; font-size:13px; } p { margin:6px 0 0; color:#73788c; font-size:12px; } }
+.color { display:inline-block; width:13px; height:13px; border-radius:50%; margin-left:10px; border:1px solid #ddd; }
+.assign { margin-top:20px; form { display:flex; gap:16px; align-items:end; flex-wrap:wrap; >div { flex:1; min-width:180px; } } }
+.lock { text-align:center; padding:55px 24px; }
+@media(max-width:700px) { .organization-grid { grid-template-columns:1fr; } .assign form { display:block; button { margin-top:16px; } } }

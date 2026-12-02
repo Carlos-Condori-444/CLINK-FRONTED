@@ -11,6 +11,7 @@ nav { display: grid; gap: 7px;
   a { display: flex; align-items: center; gap: 13px; padding: 13px 14px; border-radius: 9px; text-decoration: none; color: #73788c; font-size: 14px; font-weight: 500; &:hover { background: #f7f5fc; } &.selected { color: $purple; background: #f0ebfb; font-weight: 650; } }
 }
 .nav-count { margin-left: auto; font-size: 11px; background: white; padding: 1px 7px; border-radius: 5px; }
+.premium-lock { display:flex; align-items:center; gap:10px; padding:13px 14px; border:0; border-radius:9px; background:none; color:#73788c; text-align:left; font-size:13px; small { margin-left:auto; font-size:9px; color:#8065b6; } &:hover { background:#f7f5fc; } }
 .sidebar-bottom { margin-top: auto; padding-top: 40px; }
 .plan-card { background: #f8f6fd; border: 1px solid #ede7fa; border-radius: 12px; padding: 17px; margin-bottom: 26px; p { font-size: 11px; color: #77768b; margin: 12px 0 8px; } small { display: block; font-size: 10px; color: #77768b; margin-top: 8px; } }
 .plan-title { display: flex; gap: 8px; font-size: 13px; font-weight: 650; color: #65509e; }
