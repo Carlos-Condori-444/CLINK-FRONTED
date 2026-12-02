@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { PLATFORM_ID } from '@angular/core';
+import { By } from '@angular/platform-browser';
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
@@ -29,7 +32,7 @@ describe('Dashboard: API y reglas del negocio', () => {
     data = TestBed.inject(DashboardService);
     http = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => { try { http.verify(); } finally { TestBed.inject(AuthService).logout(); TestBed.resetTestingModule(); } });
+  afterEach(() => { try { http.verify(); } finally { TestBed.inject(AuthService).logout(); TestBed.resetTestingModule(); vi.useRealTimers(); vi.restoreAllMocks(); } });
   function responder(enlaces = [enlace], qrs = [qr]): void {
     http.expectOne(`${api}/auth/perfil/5`).flush(perfil);
     http.expectOne(`${api}/enlaces`).flush(enlaces);
@@ -98,6 +101,85 @@ describe('Dashboard: API y reglas del negocio', () => {
     const request = http.expectOne(`${api}/qr/1/descargar`);
     expect(request.request.responseType).toBe('blob'); request.flush(new Blob());
   });
+  it('refresca cada 15 segundos sin duplicar temporizadores ni consultas simultáneas', () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
+    TestBed.inject(StorageService).set('token', 'token-de-prueba');
+    data.iniciarActualizacionAutomatica();
+    data.iniciarActualizacionAutomatica();
+    vi.advanceTimersByTime(14_999);
+    http.expectNone(() => true);
+    vi.advanceTimersByTime(1);
+    const perfilRequest = http.expectOne(`${api}/auth/perfil/5`);
+    const enlacesRequest = http.expectOne(`${api}/enlaces`);
+    const qrRequest = http.expectOne(`${api}/qr`);
+    vi.advanceTimersByTime(15_000);
+    window.dispatchEvent(new Event('focus'));
+    http.expectNone(() => true);
+    perfilRequest.flush(perfil); enlacesRequest.flush([]); qrRequest.flush([]);
+    expect(data.ultimaActualizacion()).toBeInstanceOf(Date);
+    vi.advanceTimersByTime(15_000); responder([], []);
+  });
+  it('pausa consultas en pestañas ocultas, sin conexión o sin sesión y refresca al volver', () => {
+    vi.useFakeTimers();
+    const oculto = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
+    TestBed.inject(StorageService).set('token', 'token-de-prueba');
+    data.iniciarActualizacionAutomatica();
+    vi.advanceTimersByTime(15_000); http.expectNone(() => true);
+    oculto.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange')); responder([], []);
+    online.mockReturnValue(false);
+    vi.advanceTimersByTime(15_000); http.expectNone(() => true);
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event('online')); responder([], []);
+    TestBed.inject(StorageService).remove('token');
+    vi.advanceTimersByTime(15_000); http.expectNone(() => true);
+  });
+  it('limpia los temporizadores y listeners al destruir el dashboard', () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
+    TestBed.inject(StorageService).set('token', 'token-de-prueba');
+    data.iniciarActualizacionAutomatica();
+    TestBed.resetTestingModule();
+    vi.advanceTimersByTime(45_000);
+    window.dispatchEvent(new Event('focus'));
+    http.expectNone(() => true);
+  });
+  it('actualiza señales después de crear o eliminar y cancela respuestas antiguas', () => {
+    data.cargar(); responder();
+    http.expectOne(`${api}/clicks/enlace/1/fuente`).flush({ directo: 12 });
+    data.cargar();
+    const perfilViejo = http.expectOne(`${api}/auth/perfil/5`);
+    const enlacesViejos = http.expectOne(`${api}/enlaces`);
+    const qrsViejos = http.expectOne(`${api}/qr`);
+    data.crear({ urlOriginal: enlace.urlOriginal }).subscribe();
+    http.expectOne(`${api}/enlaces`).flush({ ...enlace, id: 2, clicsTotal: 0 });
+    expect(perfilViejo.cancelled && enlacesViejos.cancelled && qrsViejos.cancelled).toBe(true);
+    expect(data.enlaces().map(e => e.id)).toEqual([2, 1]);
+    expect(data.usados()).toBe(3);
+    data.eliminar(1).subscribe();
+    http.expectOne(`${api}/enlaces/1`).flush(null);
+    expect(data.enlaces().map(e => e.id)).toEqual([2]);
+    expect(data.usados()).toBe(2);
+    expect(data.totalClics()).toBe(0);
+  });
+  it('conserva los últimos datos cuando falla una actualización en segundo plano', () => {
+    data.cargar(); responder();
+    http.expectOne(`${api}/clicks/enlace/1/fuente`).flush({ directo: 12 });
+    const fecha = data.ultimaActualizacion();
+    data.cargar();
+    expect(data.enlaces()).toEqual([enlace]);
+    expect(data.puedeCrear()).toBe(true);
+    http.expectOne(`${api}/auth/perfil/5`).flush({}, { status: 503, statusText: 'Unavailable' });
+    expect(http.expectOne(`${api}/enlaces`).cancelled).toBe(true);
+    expect(http.expectOne(`${api}/qr`).cancelled).toBe(true);
+    expect(data.enlaces()).toEqual([enlace]);
+    expect(data.ultimaActualizacion()).toBe(fecha);
+    expect(data.error()).toBeTruthy();
+  });
 });
 
 describe('Dashboard: formularios y presentación', () => {
@@ -134,5 +216,40 @@ describe('Dashboard: formularios y presentación', () => {
     c.busqueda.set('Promo 10'); expect(c.filtrados()).toHaveLength(1); expect(c.paginaActual()).toBe(1);
     c.busqueda.set(''); c.filtroEstado.set('INACTIVO'); expect(c.filtrados().map(e => e.id)).toEqual([0]);
     expect(data.enlaces()).toHaveLength(11);
+  });
+  it('mantiene el formulario y lo escrito durante las actualizaciones y sus errores', () => {
+    const fixture = TestBed.createComponent(DashboardPageComponent);
+    const data = TestBed.inject(DashboardService);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(StorageService).set('usuarioId', '5');
+    data.perfil.set(perfil as NonNullable<ReturnType<typeof data.perfil>>);
+    fixture.componentInstance.mostrarFormulario.set(true);
+    fixture.detectChanges();
+    const formulario = fixture.debugElement.query(By.directive(EnlaceFormComponent)).componentInstance as EnlaceFormComponent;
+    formulario.form.controls.urlOriginal.setValue('https://example.com/sin-guardar');
+    data.cargar(); fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(EnlaceFormComponent)).componentInstance).toBe(formulario);
+    http.expectOne(`${api}/auth/perfil/5`).flush({}, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(`${api}/enlaces`); http.expectOne(`${api}/qr`);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(EnlaceFormComponent)).componentInstance).toBe(formulario);
+    expect(formulario.form.controls.urlOriginal.value).toBe('https://example.com/sin-guardar');
+    expect(fixture.nativeElement.textContent).toContain('Conservamos la última información');
+    expect(fixture.nativeElement.textContent).not.toContain('Alcanzaste los');
+    http.verify(); TestBed.inject(AuthService).logout();
+  });
+});
+
+describe('Dashboard: actualización automática en SSR', () => {
+  it('no programa peticiones ni listeners de navegador en el servidor', () => {
+    TestBed.configureTestingModule({ providers: [DashboardService, provideHttpClient(), provideHttpClientTesting(), { provide: PLATFORM_ID, useValue: 'server' }] });
+    vi.useFakeTimers();
+    try {
+      const http = TestBed.inject(HttpTestingController);
+      TestBed.inject(DashboardService).iniciarActualizacionAutomatica();
+      vi.advanceTimersByTime(60_000);
+      window.dispatchEvent(new Event('focus'));
+      http.expectNone(() => true); http.verify();
+    } finally { TestBed.resetTestingModule(); vi.useRealTimers(); }
   });
 });

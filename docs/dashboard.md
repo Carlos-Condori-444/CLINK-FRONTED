@@ -11,6 +11,16 @@ Implementado en `feacture/dashboard` a partir del informe `ModeloInforme_v2.pdf`
 
 La interfaz incluye carga, cuenta vacía, errores y reintento, y menú adaptable a móvil. No hay cobros, cambio de plan ni módulos de campañas, etiquetas o administración en esta entrega.
 
+## Actualización reactiva
+
+En la rama `feature/dashboard-reactivo`, el dashboard consulta la API automáticamente cada 15 segundos mientras la pestaña esté visible, haya conexión y exista una sesión. También consulta al volver a la pestaña o recuperar la conexión. El botón Actualizar sigue disponible.
+
+Esta actualización utiliza consultas periódicas (polling), no WebSockets ni notificaciones enviadas por el servidor. Los cambios externos pueden tardar hasta el siguiente ciclo en aparecer; si hay una consulta en curso se espera a que termine, sin iniciar otra encima. Las suscripciones y temporizadores se eliminan al destruir el dashboard y no se crean en el renderizado del servidor.
+
+Después de la carga inicial, las consultas conservan la pantalla y el formulario montados. No borran lo escrito, la búsqueda ni la selección de página. Si falla una actualización se conservan los últimos datos y se muestra un aviso con reintento, en lugar de ocultar todo el contenido. La hora mostrada corresponde a la última consulta principal completada correctamente.
+
+Crear y eliminar modifican las señales al recibir la confirmación de la API, sin esperar otra consulta para reflejar el registro y el consumo del plan. Antes de aplicar esa confirmación se cancela cualquier consulta anterior, evitando que una respuesta antigua sobrescriba los cambios. Después se consulta nuevamente para sincronizar perfil, QR y fuentes con el servidor. Las operaciones fallidas no se aplican a las señales.
+
 ## Relación con las clases
 
 | Tema | Aplicación |
@@ -57,6 +67,7 @@ El consumo combina enlaces no eliminados y QR activos y se compara con `limiteRe
 
 - `npm run build`: compilación de producción y prerender.
 - `npm test -- --watch=false`: pruebas existentes y pruebas del dashboard (API, límite mixto, métricas, errores, URL, alias, mensajes, estados, búsqueda y paginación).
+- La mejora reactiva incorpora pruebas de periodicidad, pestaña oculta, reconexión, sesión, limpieza al destruir, compatibilidad SSR, cancelación de consultas anteriores y conservación del formulario. Total: 31 pruebas aprobadas.
 - Chrome headless con API simulada: carga, creación, validaciones visibles, búsqueda, cancelar/confirmar eliminación, navegación, QR vacío, error/reintento, escritorio y móvil de 390 px. Las capturas utilizan datos ficticios únicamente en el contexto aislado de prueba.
 - Se corrigió `FormErrorComponent`: su computed anterior no observaba los cambios internos de un FormControl. Ahora observa sus eventos y actualiza el mensaje al tocar o corregir el campo.
 

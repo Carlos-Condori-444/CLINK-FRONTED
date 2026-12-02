@@ -22,6 +22,9 @@ export class DashboardComponent implements OnInit {
     { ruta: '/dashboard/estadisticas', titulo: 'Estadísticas', icono: 'chart', exacta: false },
     { ruta: '/dashboard/qr', titulo: 'Códigos QR', icono: 'qr', exacta: false }
   ];
-  ngOnInit(): void { this.data.cargar(); }
+  ngOnInit(): void {
+    this.data.cargar();
+    this.data.iniciarActualizacionAutomatica();
+  }
   logout(): void { this.auth.logout(); void this.router.navigate(['/login']); }
 }

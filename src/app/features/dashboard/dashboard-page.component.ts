@@ -1,4 +1,5 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -17,7 +18,7 @@ import { EnlacesTableComponent } from './components/enlaces-table.component';
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [DashboardQrComponent, DashboardWelcomeComponent, DashboardAnalyticsComponent, RouterLink, IconComponent, MetricCardComponent, EnlaceFormComponent, EnlacesTableComponent],
+  imports: [DatePipe, DashboardQrComponent, DashboardWelcomeComponent, DashboardAnalyticsComponent, RouterLink, IconComponent, MetricCardComponent, EnlaceFormComponent, EnlacesTableComponent],
   templateUrl: './dashboard-page.component.html',
   styleUrl: './dashboard-page.component.scss'
 })
@@ -73,7 +74,7 @@ export class DashboardPageComponent {
     if (this.destroyRef.destroyed) return;
     if (!resultado.isConfirmed) { this.eliminando.set(false); return; }
     this.data.eliminar(enlace.id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.eliminando.set(false))).subscribe({
-      next: () => { this.mensaje.set('Enlace eliminado. Tu cupo se actualizará al recargar los datos.'); this.data.cargar(); },
+      next: () => { this.mensaje.set('Enlace eliminado. Tu cupo se ha actualizado.'); this.data.cargar(); },
       error: err => this.mensaje.set(extraerMensajeError(err, 'No pudimos eliminar el enlace. Inténtalo de nuevo.'))
     });
   }
