@@ -6,6 +6,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { FormControl } from '@angular/forms';
+import { DashboardLocalService } from './dashboard-local.service';
 import { DashboardService } from './dashboard.service';
 import { DashboardPageComponent } from './dashboard-page.component';
 import { EnlaceFormComponent, urlHttp } from './components/enlace-form.component';
@@ -27,14 +28,14 @@ describe('Dashboard: API y reglas del negocio', () => {
   let data: DashboardService;
   let http: HttpTestingController;
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [DashboardService, provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [DashboardLocalService, DashboardService, provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     TestBed.inject(StorageService).set('usuarioId', '5');
     data = TestBed.inject(DashboardService);
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => { try { http.verify(); } finally { TestBed.inject(AuthService).logout(); TestBed.resetTestingModule(); vi.useRealTimers(); vi.restoreAllMocks(); } });
-  function responder(enlaces = [enlace], qrs = [qr]): void {
-    http.expectOne(`${api}/auth/perfil/5`).flush(perfil);
+  function responder(enlaces = [enlace], qrs = [qr], planNombre = 'Plan Premium'): void {
+    http.expectOne(`${api}/auth/perfil/5`).flush({ ...perfil, planNombre });
     http.expectOne(`${api}/enlaces`).flush(enlaces);
     http.expectOne(`${api}/qr`).flush(qrs);
   }
@@ -48,6 +49,12 @@ describe('Dashboard: API y reglas del negocio', () => {
     expect(data.dispositivos().map(d => d.valor)).toEqual([8, 6, 1]);
     expect(data.usados()).toBe(3);
     expect(data.cargando()).toBe(false);
+  });
+  it('Free no solicita estadísticas por fuente', () => {
+    data.cargar(); responder([enlace], [qr], 'Plan Gratuito');
+    http.expectNone(`${api}/clicks/enlace/1/fuente`);
+    expect(data.esPremium()).toBe(false);
+    expect(data.enlaces().length).toBe(1);
   });
   it('bloquea la creación con diez recursos mixtos y no cuenta QR inactivos', () => {
     data.perfil.set(perfil as NonNullable<ReturnType<typeof data.perfil>>);
@@ -184,7 +191,32 @@ describe('Dashboard: API y reglas del negocio', () => {
 });
 
 describe('Dashboard: formularios y presentación', () => {
-  beforeEach(() => TestBed.configureTestingModule({ providers: [DashboardService, provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { data: { vista: 'enlaces' } } } }] }));
+  beforeEach(() => TestBed.configureTestingModule({ providers: [DashboardLocalService, DashboardService, provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { data: { vista: 'enlaces' } } } }] }));
+  it('combina etiqueta y campaña solo en Premium y libera los filtros al pasar a Free', () => {
+    const data = TestBed.inject(DashboardService);
+    data.perfil.set({ ...perfil, planNombre: 'Plan Premium' } as NonNullable<ReturnType<typeof data.perfil>>);
+    data.enlaces.set([enlace, { ...enlace, id: 2 }, { ...enlace, id: 3 }]);
+    TestBed.inject(DashboardLocalService).datos.update(d => ({ ...d,
+      etiquetas: { 1: [{ id: 7, nombre: 'Oferta' }], 2: [{ id: 7, nombre: 'Oferta' }] },
+      campanaEnlace: { 1: { id: 9, nombre: 'Verano' }, 3: { id: 9, nombre: 'Verano' } }
+    }));
+    const fixture = TestBed.createComponent(DashboardPageComponent);
+    const c = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[aria-label="Filtrar por etiqueta"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Filtrar por campaña"]')).not.toBeNull();
+    expect(c.etiquetasFiltro()).toHaveLength(1);
+    c.pagina.set(2);
+    c.filtrarOrganizacion({ target: { value: '7' } } as unknown as Event, 'etiqueta');
+    expect(c.pagina()).toBe(1); expect(c.filtrados().map(e => e.id)).toEqual([1, 2]);
+    c.filtroCampana.set('9'); expect(c.filtrados().map(e => e.id)).toEqual([1]);
+    data.perfil.set(perfil as NonNullable<ReturnType<typeof data.perfil>>);
+    fixture.detectChanges();
+    expect(c.filtrados()).toHaveLength(3);
+    expect(fixture.nativeElement.querySelector('[aria-label="Filtrar por etiqueta"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Filtrar por campaña"]')).toBeNull();
+    c.limpiarFiltros(); expect(c.filtroEtiqueta()).toBe('TODAS'); expect(c.filtroCampana()).toBe('TODAS');
+  });
   it('valida URLs HTTP/HTTPS y rechaza protocolos ejecutables o URLs incompletas', () => {
     expect(urlHttp(new FormControl('https://example.com'))).toBeNull();
     for (const valor of ['javascript:alert(1)', 'ftp://example.com', 'example.com']) expect(urlHttp(new FormControl(valor))).toEqual({ url: true });
@@ -243,7 +275,7 @@ describe('Dashboard: formularios y presentación', () => {
 
 describe('Dashboard: actualización automática en SSR', () => {
   it('no programa peticiones ni listeners de navegador en el servidor', () => {
-    TestBed.configureTestingModule({ providers: [DashboardService, provideHttpClient(), provideHttpClientTesting(), { provide: PLATFORM_ID, useValue: 'server' }] });
+    TestBed.configureTestingModule({ providers: [DashboardLocalService, DashboardService, provideHttpClient(), provideHttpClientTesting(), { provide: PLATFORM_ID, useValue: 'server' }] });
     vi.useFakeTimers();
     try {
       const http = TestBed.inject(HttpTestingController);

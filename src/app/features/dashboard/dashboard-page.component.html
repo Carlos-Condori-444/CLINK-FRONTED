@@ -1,62 +1,282 @@
 <section class="heading">
-  <div><div class="eyebrow">DASHBOARD</div><h1>{{ titulos[vista] }}</h1><p>{{ descripciones[vista] }}</p></div>
-  <div class="heading-actions"><button class="secondary" (click)="data.cargar()" [disabled]="data.cargando()" aria-label="Actualizar datos" title="Actualizar datos"><app-icon name="refresh" /><span>Actualizar</span></button>
-    @if ((vista === 'resumen' || vista === 'enlaces' || vista === 'estadisticas') && data.esPremium()) { <button class="secondary" (click)="exportar()" [disabled]="exportando() || !data.perfil()">{{ exportando() ? 'Exportando…' : 'Exportar Excel' }}</button> }
-    @if (vista === 'resumen' || vista === 'enlaces') { <button class="primary" (click)="mostrarFormulario.set(true)" [disabled]="!data.puedeCrear()"><app-icon name="plus" /> Crear enlace</button> }
-    @if (vista === 'qr') { <button class="primary" (click)="mostrarFormularioQr.set(true)" [disabled]="!data.puedeCrear()"><app-icon name="plus" /> Crear QR</button> }
+  <div>
+    <div class="eyebrow">DASHBOARD</div>
+    <h1>{{ titulos[vista] }}</h1>
+    <p>{{ descripciones[vista] }}</p>
+  </div>
+  <div class="heading-actions">
+    <button
+      class="secondary"
+      (click)="data.cargar()"
+      [disabled]="data.cargando()"
+      aria-label="Actualizar datos"
+      title="Actualizar datos"
+    >
+      <app-icon name="refresh" /><span>Actualizar</span>
+    </button>
+    @if (
+      (vista === 'resumen' || vista === 'enlaces' || vista === 'estadisticas') && data.esPremium()
+    ) {
+      <button class="secondary" (click)="exportar()" [disabled]="exportando() || !data.perfil()">
+        {{ exportando() ? 'Exportando…' : 'Exportar Excel' }}
+      </button>
+    }
+    @if (vista === 'resumen' || vista === 'enlaces') {
+      <button class="primary" (click)="mostrarFormulario.set(true)" [disabled]="!data.puedeCrear()">
+        <app-icon name="plus" /> Crear enlace
+      </button>
+    }
+    @if (vista === 'qr') {
+      <button
+        class="primary"
+        (click)="mostrarFormularioQr.set(true)"
+        [disabled]="!data.puedeCrear()"
+      >
+        <app-icon name="plus" /> Crear QR
+      </button>
+    }
   </div>
 </section>
 @if (data.ultimaActualizacion(); as fecha) {
-  <div class="sync-status">Última actualización: {{ fecha | date:'HH:mm:ss' }} · Automática cada {{ data.intervaloActualizacion / 1000 }} s mientras estás en esta pestaña.
-    @if (data.cargando()) { <span role="status">Actualizando…</span> }
+  <div class="sync-status">
+    Última actualización: {{ fecha | date: 'HH:mm:ss' }} · Automática cada
+    {{ data.intervaloActualizacion / 1000 }} s mientras estás en esta pestaña.
+    @if (data.cargando()) {
+      <span role="status">Actualizando…</span>
+    }
   </div>
 }
-@if (mensaje()) { <div class="notice" role="status">{{ mensaje() }}<button (click)="mensaje.set('')" aria-label="Cerrar mensaje"><app-icon name="close" /></button></div> }
+@if (mensaje()) {
+  <div class="notice" role="status">
+    {{ mensaje()
+    }}<button (click)="mensaje.set('')" aria-label="Cerrar mensaje">
+      <app-icon name="close" />
+    </button>
+  </div>
+}
 @if (data.perfil() && data.error()) {
-  <div class="limit-notice" role="status">No pudimos actualizar los datos: {{ data.error() }} Conservamos la última información disponible.<button class="secondary" (click)="data.cargar()" [disabled]="data.cargando()">Reintentar</button></div>
+  <div class="limit-notice" role="status">
+    No pudimos actualizar los datos: {{ data.error() }} Conservamos la última información
+    disponible.<button class="secondary" (click)="data.cargar()" [disabled]="data.cargando()">
+      Reintentar
+    </button>
+  </div>
 }
 @if (data.cargando() && !data.perfil()) {
-  <div class="loading" role="status"><span class="spinner-border spinner-border-sm"></span> Cargando tus conexiones…</div>
+  <div class="loading" role="status">
+    <span class="spinner-border spinner-border-sm"></span> Cargando tus conexiones…
+  </div>
 } @else if (data.error() && !data.perfil()) {
-  <section class="error-panel" role="alert"><span class="state-icon"><app-icon name="link" /></span><h2>No pudimos abrir tu espacio</h2><p>{{ data.error() }}</p>
-    @if (data.sesionIncompleta()) { <button class="primary" (click)="volverLogin()">Volver a iniciar sesión <app-icon name="arrow" /></button> }
-    @else { <button class="primary" (click)="data.cargar()"><app-icon name="refresh" /> Reintentar</button> }
+  <section class="error-panel" role="alert">
+    <span class="state-icon"><app-icon name="link" /></span>
+    <h2>No pudimos abrir tu espacio</h2>
+    <p>{{ data.error() }}</p>
+    @if (data.sesionIncompleta()) {
+      <button class="primary" (click)="volverLogin()">
+        Volver a iniciar sesión <app-icon name="arrow" />
+      </button>
+    } @else {
+      <button class="primary" (click)="data.cargar()">
+        <app-icon name="refresh" /> Reintentar
+      </button>
+    }
   </section>
 } @else if (data.perfil()) {
   @if (mostrarFormulario()) {
-    <app-enlace-form [guardando]="guardando()" [permitido]="data.puedeCrear()" [error]="errorFormulario()" (guardar)="crear($event)" (cancelar)="mostrarFormulario.set(false); errorFormulario.set('')" />
+    <app-enlace-form
+      [guardando]="guardando()"
+      [permitido]="data.puedeCrear()"
+      [error]="errorFormulario()"
+      (guardar)="crear($event)"
+      (cancelar)="mostrarFormulario.set(false); errorFormulario.set('')"
+    />
   }
-  @if (data.limiteAlcanzado()) { <div class="limit-notice" role="status">Alcanzaste el límite de {{ data.limite() }} recursos de tu plan. Elimina uno para liberar espacio.</div> }
+  @if (data.limiteAlcanzado()) {
+    <div class="limit-notice" role="status">
+      Alcanzaste el límite de {{ data.limite() }} recursos de tu plan. Elimina uno para liberar
+      espacio.
+    </div>
+  }
   @if (vista === 'qr' && mostrarFormularioQr()) {
-    <app-qr-form [esPremium]="data.esPremium()" [permitido]="data.puedeCrear()" [enlaces]="data.enlacesActivos()" [guardando]="guardandoQr()" [error]="errorQr()" (guardar)="crearQr($event)" (cancelar)="mostrarFormularioQr.set(false); errorQr.set('')" />
+    <app-qr-form
+      [esPremium]="data.esPremium()"
+      [permitido]="data.puedeCrear()"
+      [enlaces]="data.enlacesActivos()"
+      [guardando]="guardandoQr()"
+      [error]="errorQr()"
+      (guardar)="crearQr($event)"
+      (cancelar)="mostrarFormularioQr.set(false); errorQr.set('')"
+    />
   }
   @if (vista === 'resumen') {
-    <app-dashboard-welcome [nombre]="data.perfil()!.nombre" [permitido]="data.puedeCrear()" (crear)="mostrarFormulario.set(true)" />
+    <app-dashboard-welcome
+      [nombre]="data.perfil()!.nombre"
+      [permitido]="data.puedeCrear()"
+      (crear)="mostrarFormulario.set(true)"
+    />
   }
-  @if (vista !== 'qr') {
+  @if (vista !== 'qr' && (vista !== 'estadisticas' || data.esPremium())) {
     <section class="metrics" aria-label="Métricas acumuladas">
-      <app-metric-card titulo="Enlaces creados" [valor]="data.enlaces().length" detalle="En tu espacio de trabajo" icono="link" />
-      <app-metric-card titulo="Clics en enlaces" [valor]="data.totalClics()" detalle="Acumulados en tus enlaces actuales" icono="cursor" color="#4485b7" />
-      <app-metric-card titulo="Enlaces activos" [valor]="data.activos()" detalle="Listos para recibir visitas" icono="check" color="#499b79" />
-      <app-metric-card titulo="Códigos QR" [valor]="data.qrs().length" detalle="Creados en tu cuenta" icono="qr" color="#bf9260" />
+      <app-metric-card
+        titulo="Enlaces creados"
+        [valor]="data.enlaces().length"
+        detalle="En tu espacio de trabajo"
+        icono="link"
+      />
+      @if (data.esPremium()) {
+        <app-metric-card
+          titulo="Clics en enlaces"
+          [valor]="data.totalClics()"
+          detalle="Acumulados en tus enlaces actuales"
+          icono="cursor"
+          color="#4485b7"
+        />
+      }
+      <app-metric-card
+        titulo="Enlaces activos"
+        [valor]="data.activos()"
+        detalle="Listos para recibir visitas"
+        icono="check"
+        color="#499b79"
+      />
+      <app-metric-card
+        titulo="Códigos QR"
+        [valor]="data.qrs().length"
+        detalle="Creados en tu cuenta"
+        icono="qr"
+        color="#bf9260"
+      />
     </section>
   }
-  @if (vista === 'resumen' || vista === 'estadisticas') {
+  @if ((vista === 'resumen' || vista === 'estadisticas') && data.esPremium()) {
     <app-dashboard-analytics />
   }
   @if (vista === 'resumen' || vista === 'enlaces') {
-    <section class="panel links-panel"><div class="panel-heading"><div><h2>{{ vista === 'resumen' ? 'Enlaces recientes' : 'Todos tus enlaces' }} <span class="total-tag">{{ data.enlaces().length }}</span></h2><p>{{ vista === 'resumen' ? 'Tus últimas conexiones, en un vistazo' : 'Organiza y consulta tus conexiones' }}</p></div>
-      @if (vista === 'resumen') { <a class="text-link" routerLink="/dashboard/enlaces">Ver todos <app-icon name="arrow" /></a> }
-    </div>
-    @if (vista === 'enlaces') { <div class="filters"><div class="search"><app-icon name="search" /><input type="search" aria-label="Buscar enlaces" placeholder="Buscar por nombre, URL o canal…" [value]="busqueda()" (input)="buscar($event)" /></div><select aria-label="Filtrar por estado" [value]="filtroEstado()" (change)="filtrar($event)"><option value="TODOS">Todos los estados</option><option value="ACTIVO">Activos</option><option value="INACTIVO">Inactivos</option><option value="EXPIRADO">Expirados</option></select></div> }
-    <app-enlaces-table [enlaces]="visibles()" [ocupado]="eliminando() || data.cargando()" [vacio]="busqueda() || filtroEstado() !== 'TODOS' ? 'Prueba otra búsqueda o cambia el filtro.' : 'Crea tu primer enlace para comenzar.'" (copiar)="copiar($event)" (eliminar)="eliminar($event)" />
-    <div class="table-footer"><span>{{ vista === 'resumen' ? visibles().length : filtrados().length }} {{ vista === 'resumen' ? 'enlaces recientes' : 'resultados' }}</span>
-      @if (vista === 'enlaces') { <div class="pagination-controls"><button class="secondary" [disabled]="paginaActual() === 1" (click)="pagina.set(paginaActual() - 1)">Anterior</button><span>{{ paginaActual() }} / {{ paginas() }}</span><button class="secondary" [disabled]="paginaActual() === paginas()" (click)="pagina.set(paginaActual() + 1)">Siguiente</button></div> }
-      @else { <span>Ordenados del más reciente al más antiguo</span> }
-    </div></section>
+    <p class="data-note">
+      V1: las ediciones son locales a este navegador. Etiquetas y campaña muestran solo asignaciones
+      confirmadas desde aquí; el servidor aún no permite consultar las anteriores.
+    </p>
+    <section class="panel links-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>
+            {{ vista === 'resumen' ? 'Enlaces recientes' : 'Todos tus enlaces' }}
+            <span class="total-tag">{{ data.enlaces().length }}</span>
+          </h2>
+          <p>
+            {{
+              vista === 'resumen'
+                ? 'Tus últimas conexiones, en un vistazo'
+                : 'Organiza y consulta tus conexiones'
+            }}
+          </p>
+        </div>
+        @if (vista === 'resumen') {
+          <a class="text-link" routerLink="/dashboard/enlaces"
+            >Ver todos <app-icon name="arrow"
+          /></a>
+        }
+      </div>
+      @if (vista === 'enlaces') {
+        <div class="filters">
+          <div class="search">
+            <app-icon name="search" /><input
+              type="search"
+              aria-label="Buscar enlaces"
+              placeholder="Buscar por nombre, URL o canal…"
+              [value]="busqueda()"
+              (input)="buscar($event)"
+            />
+          </div>
+          <select
+            aria-label="Filtrar por estado"
+            [value]="filtroEstado()"
+            (change)="filtrar($event)"
+          >
+            <option value="TODOS">Todos los estados</option>
+            <option value="ACTIVO">Activos</option>
+            <option value="INACTIVO">Inactivos</option>
+            <option value="EXPIRADO">Expirados</option>
+          </select>
+          @if (data.esPremium()) {
+            <select aria-label="Filtrar por etiqueta" [value]="filtroEtiqueta()" (change)="filtrarOrganizacion($event, 'etiqueta')">
+              <option value="TODAS">Todas las etiquetas</option>
+              @for (etiqueta of etiquetasFiltro(); track etiqueta.id) {
+                <option [value]="etiqueta.id">{{ etiqueta.nombre }}</option>
+              }
+            </select>
+            <select aria-label="Filtrar por campaña" [value]="filtroCampana()" (change)="filtrarOrganizacion($event, 'campana')">
+              <option value="TODAS">Todas las campañas</option>
+              @for (campana of campanasFiltro(); track campana.id) {
+                <option [value]="campana.id">{{ campana.nombre }}</option>
+              }
+            </select>
+          }
+          <button class="secondary" (click)="limpiarFiltros()">Limpiar filtros</button>
+        </div>
+      }
+      <app-enlaces-table
+        [enlaces]="visibles()"
+        [premium]="data.esPremium()"
+        [ocupado]="eliminando() || data.cargando()"
+        [vacio]="
+          busqueda() || filtroEstado() !== 'TODOS' || (data.esPremium() && (filtroEtiqueta() !== 'TODAS' || filtroCampana() !== 'TODAS'))
+            ? 'Prueba otra búsqueda o cambia el filtro.'
+            : 'Crea tu primer enlace para comenzar.'
+        "
+        (copiar)="copiar($event)"
+        (eliminar)="eliminar($event)"
+      />
+      <div class="table-footer">
+        <span
+          >{{ vista === 'resumen' ? visibles().length : filtrados().length }}
+          {{ vista === 'resumen' ? 'enlaces recientes' : 'resultados' }}</span
+        >
+        @if (vista === 'enlaces') {
+          <div class="pagination-controls">
+            <button
+              class="secondary"
+              [disabled]="paginaActual() === 1"
+              (click)="pagina.set(paginaActual() - 1)"
+            >
+              Anterior</button
+            ><span>{{ paginaActual() }} / {{ paginas() }}</span
+            ><button
+              class="secondary"
+              [disabled]="paginaActual() === paginas()"
+              (click)="pagina.set(paginaActual() + 1)"
+            >
+              Siguiente
+            </button>
+          </div>
+        } @else {
+          <span>Ordenados del más reciente al más antiguo</span>
+        }
+      </div>
+    </section>
   }
-  @if (vista === 'estadisticas') { <p class="data-note">Las métricas corresponden a los enlaces actuales de tu cuenta y no incluyen los clics de QR independientes ni de enlaces eliminados.</p> }
+  @if (vista === 'estadisticas' && data.esPremium()) {
+    <p class="data-note">
+      Las métricas corresponden a los enlaces actuales de tu cuenta y no incluyen los clics de QR
+      independientes ni de enlaces eliminados.
+    </p>
+  }
   @if (vista === 'qr') {
-    <app-dashboard-qr [qrs]="data.qrs()" [descargando]="descargando()" (descargar)="descargar($event)" />
+    <app-dashboard-qr
+      [qrs]="data.qrs()"
+      [premium]="data.esPremium()"
+      [descargando]="descargando()"
+      (descargar)="descargar($event)"
+    />
   }
+}
+
+@if (vista === 'estadisticas' && data.perfil() && !data.esPremium()) {
+  <section class="error-panel">
+    <h2>Estadísticas · Premium</h2>
+    <p>Mejora tu plan para consultar las estadísticas de tus enlaces.</p>
+    <button class="primary" (click)="mostrarUpgrade('Las estadísticas')">
+      Cómo mejorar mi plan
+    </button>
+  </section>
 }

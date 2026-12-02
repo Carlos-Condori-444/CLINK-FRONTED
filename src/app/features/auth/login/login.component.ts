@@ -63,7 +63,7 @@ export class LoginComponent implements OnInit {
           timer: 1500,
           showConfirmButton: false
         });
-        this.router.navigate(['/dashboard']);
+        this.router.navigate([res.rol === 'ADMIN' ? '/admin' : '/dashboard']);
       },
       error: (err) => {
         this.cargando = false;

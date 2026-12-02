@@ -3,6 +3,8 @@ import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, finalize } from 'rxjs';
+import { DashboardLocalService } from '../dashboard-local.service';
+import { editarPresentacion } from '../local-editor';
 import { DashboardService } from '../dashboard.service';
 import { extraerMensajeError } from '../../../core/models/api-error.model';
 import { mostrarUpgrade } from '../plan.utils';
@@ -23,6 +25,7 @@ interface OrganizacionItem {
 })
 export class OrganizacionComponent {
   readonly data = inject(DashboardService);
+  readonly local = inject(DashboardLocalService);
   private readonly destroyRef = inject(DestroyRef);
   readonly esEtiqueta = inject(ActivatedRoute).snapshot.data['tipo'] === 'etiquetas';
   readonly titulo = this.esEtiqueta ? 'Etiquetas' : 'Campañas';
@@ -62,6 +65,22 @@ export class OrganizacionComponent {
       });
     });
   }
+  async editarCampana(item: OrganizacionItem): Promise<void> {
+    if (this.esEtiqueta || !this.data.esPremium()) return;
+    const actual = this.local.campana(item);
+    const valor = await editarPresentacion('Editar campaña · Premium', [
+      { clave: 'nombre', titulo: 'Nombre', valor: actual.nombre, obligatorio: true },
+      { clave: 'descripcion', titulo: 'Descripción', valor: actual.descripcion ?? '', maximo: 255 },
+      { clave: 'fechaInicio', titulo: 'Fecha de inicio', valor: actual.fechaInicio ?? '', fecha: true },
+      { clave: 'fechaFin', titulo: 'Fecha de fin', valor: actual.fechaFin ?? '', fecha: true }
+    ]);
+    if (!valor || this.destroyRef.destroyed || !this.data.esPremium()) return;
+    try {
+      this.local.editarCampana(item.id, { nombre: valor['nombre'], descripcion: valor['descripcion'] || null,
+        fechaInicio: valor['fechaInicio'] || null, fechaFin: valor['fechaFin'] || null });
+      this.mensaje.set('Campaña editada solo en este navegador. Los datos del servidor se conservan.');
+    } catch { this.error.set('No se pudo guardar la edición en este navegador.'); }
+  }
   actualizar(): void { this.recarga.update(n => n + 1); }
   upgrade(): void { mostrarUpgrade(this.titulo); }
   guardar(): void {
@@ -93,7 +112,13 @@ export class OrganizacionComponent {
     this.asignando.set(true); this.error.set(''); this.mensaje.set('');
     const operacion = this.esEtiqueta ? this.data.asignarEtiqueta(enlaceId!, recursoId!) : this.data.asignarCampana(enlaceId!, recursoId!);
     operacion.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.asignando.set(false))).subscribe({
-      next: () => { this.mensaje.set(`${this.titulo}: asignación al enlace guardada.`); this.asignacion.reset(); },
+      next: () => {
+        this.mensaje.set(`${this.titulo}: asignación al enlace guardada.`);
+        const item = this.items().find(i => i.id === recursoId)!;
+        try { this.local.registrarAsignacion(enlaceId!, { id: item.id, nombre: item.nombre }, this.esEtiqueta); }
+        catch { this.mensaje.set('Asignación guardada en el servidor; no se pudo guardar su referencia en este navegador.'); }
+        this.asignacion.reset();
+      },
       error: err => this.error.set(extraerMensajeError(err, `No pudimos asignar la ${this.singular}.`))
     });
   }

@@ -1,0 +1,47 @@
+<div class="admin-workspace" (keydown.escape)="menuAbierto.set(false)">
+  <a class="skip" href="#admin-contenido">Saltar al contenido</a>
+  <aside class="admin-sidebar" [class.open]="menuAbierto()" id="admin-menu" aria-label="Navegación de administración">
+    <a class="brand" routerLink="/admin"><span><app-icon name="link" /></span>clink<span class="dot">.</span></a>
+    <small class="workspace-label">CENTRO DE ADMINISTRACIÓN</small>
+    <nav><a routerLink="/admin" class="selected" aria-current="page" (click)="menuAbierto.set(false)"><app-icon name="grid" />Usuarios</a><a routerLink="/dashboard"><app-icon name="link" />Mi espacio personal<app-icon name="arrow" /></a></nav>
+    <div class="sidebar-bottom"><div class="admin-note"><app-icon name="spark" /><strong>Acceso de administrador</strong><p>Gestiona cuentas y planes desde un solo lugar.</p></div>
+      <div class="account"><span class="avatar">{{ nombreAdmin().charAt(0).toUpperCase() }}</span><div><strong>{{ nombreAdmin() }}</strong><small>ADMIN</small></div><button class="icon-button" (click)="logout()" title="Cerrar sesión" aria-label="Cerrar sesión"><app-icon name="logout" /></button></div>
+    </div>
+  </aside>
+  @if (menuAbierto()) { <button class="backdrop" (click)="menuAbierto.set(false)" aria-label="Cerrar navegación"></button> }
+  <div class="admin-main">
+    <header class="topbar"><div><button class="mobile-menu icon-button" (click)="menuAbierto.set(!menuAbierto())" [attr.aria-expanded]="menuAbierto()" aria-controls="admin-menu" aria-label="Abrir navegación"><app-icon name="menu" /></button><span>Administración <span class="separator">/</span> Usuarios</span></div><span class="admin-badge">ADMIN</span></header>
+    <main id="admin-contenido">
+      <div class="page-heading"><div><span class="eyebrow">ADMINISTRACIÓN</span><h1>Gestión de usuarios</h1><p>Supervisa las cuentas y administra sus planes y acceso.</p></div><button class="secondary" (click)="data.cargar()" [disabled]="data.cargando() || bloqueado()"><app-icon name="refresh" />{{ data.cargando() ? 'Actualizando…' : 'Actualizar usuarios' }}</button></div>
+      @if (data.ultimaActualizacion(); as fecha) { <p class="sync">Última actualización: {{ fecha | date:'HH:mm:ss' }}</p> }
+      @if (mensaje()) { <div class="notice success" role="status">{{ mensaje() }}<button class="icon-button" (click)="mensaje.set('')" aria-label="Cerrar mensaje"><app-icon name="close" /></button></div> }
+      @if (data.accesoDenegado()) {
+        <section class="panel state" role="alert"><app-icon name="logout" /><h2>Acceso no autorizado</h2><p>{{ data.error() }}</p><a class="primary" routerLink="/dashboard">Volver a mi espacio</a></section>
+      } @else {
+        @if (data.error() && !seleccionado()) { <div class="notice error" role="alert">{{ data.error() }}<button class="secondary" (click)="data.cargar()" [disabled]="data.cargando() || bloqueado()">Reintentar</button></div> }
+        @if (data.cargando() && !data.cargado()) { <section class="panel state" role="status"><span class="spinner-border spinner-border-sm"></span><p>Cargando las cuentas…</p></section> }
+        @else if (data.cargado()) {
+          <section class="metrics" aria-label="Resumen de usuarios"><app-metric-card titulo="Usuarios registrados" [valor]="data.usuarios().length" detalle="Todas las cuentas" icono="grid" /><app-metric-card titulo="Cuentas activas" [valor]="data.activos()" detalle="Con estado activo" icono="check" color="#499b79" /><app-metric-card titulo="Clientes Premium" [valor]="data.premium()" detalle="Cuentas con plan Premium" icono="spark" /><app-metric-card titulo="Administradores" [valor]="data.administradores()" detalle="Cuentas con rol ADMIN" icono="chart" color="#4485b7" /></section>
+          <dialog #planDialog class="plan-modal" aria-labelledby="editar-plan" (cancel)="cancelarModal($event)">
+          @if (seleccionado(); as usuario) {
+            <section class="panel plan-editor" aria-labelledby="editar-plan"><div class="editor-title"><div><h2 id="editar-plan">Cambiar plan de {{ usuario.nombre }}</h2><p>{{ usuario.email }} · Plan actual: {{ usuario.planNombre }}</p></div><button class="icon-button" (click)="cerrarPlan()" [disabled]="bloqueado()" aria-label="Cerrar cambio de plan"><app-icon name="close" /></button></div>
+              <form [formGroup]="form" (ngSubmit)="cambiarPlan()"><div><label for="admin-plan">Nuevo plan</label><select id="admin-plan" class="form-select" formControlName="planId"> <option [ngValue]="null">Selecciona un plan</option>@for (plan of planes; track plan.id) { <option [ngValue]="plan.id">{{ plan.nombre }}</option> }</select>@if (form.invalid && form.touched) { <small class="text-danger">Selecciona un plan válido.</small> }</div><button class="secondary" type="button" (click)="cerrarPlan()" [disabled]="bloqueado()">Cancelar</button><button class="primary" type="submit" [disabled]="bloqueado() || data.cargando()">{{ data.ocupado() === usuario.id ? 'Guardando…' : 'Aplicar cambio' }}</button></form>
+              @if (data.error()) { <p class="notice error" role="alert">{{ data.error() }}</p> }
+              @if (mensaje()) { <p role="status">{{ mensaje() }}</p> }
+            </section>
+          }
+          </dialog>
+          <section class="panel users-panel"><div class="panel-heading"><div><h2>Cuentas de CLINK <span>{{ data.usuarios().length }}</span></h2><p>Consulta el plan y el estado de cada usuario.</p></div></div>
+            <div class="filters"><div class="search"><app-icon name="search" /><input type="search" placeholder="Buscar por nombre, correo o ID…" aria-label="Buscar usuarios" [value]="busqueda()" (input)="buscar($event)" /></div><select class="form-select" aria-label="Filtrar usuarios por plan" [value]="filtroPlan()" (change)="filtrarPlan($event)"><option value="TODOS">Todos los planes</option>@for (plan of planes; track plan.id) { <option [value]="plan.nombre">{{ plan.etiqueta }}</option> }</select><select class="form-select" aria-label="Filtrar usuarios por estado" [value]="filtroEstado()" (change)="filtrarEstado($event)"><option value="TODOS">Todos los estados</option><option value="ACTIVO">Activos</option><option value="INACTIVO">Inactivos</option></select></div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de usuarios"><table><caption class="visually-hidden">Usuarios, planes y acciones administrativas</caption><thead><tr><th scope="col">USUARIO</th><th scope="col">ROL</th><th scope="col">PLAN</th><th scope="col">ESTADO</th><th scope="col">ENLACES</th><th scope="col">ACCIONES</th></tr></thead><tbody>
+              @for (usuario of visibles(); track usuario.id) {
+                <tr [class.busy]="data.ocupado() === usuario.id"><td><div class="user-info"><span class="avatar">{{ usuario.nombre.charAt(0).toUpperCase() }}</span><div><strong>{{ usuario.nombre }} @if (usuario.id === auth.getUsuarioId()) { <small class="you">Tú</small> }</strong><span>{{ usuario.email }}</span><small>ID {{ usuario.id }}</small></div></div></td><td><span class="role" [class.admin]="usuario.rol === 'ADMIN'">{{ usuario.rol }}</span></td><td><span class="plan" [class.premium]="usuario.planNombre === 'Plan Premium'">{{ usuario.planNombre === 'Plan Gratuito' ? 'Free' : usuario.planNombre === 'Plan Premium' ? 'Premium' : usuario.planNombre }}</span></td><td><span class="status" [class.active]="usuario.activo">{{ usuario.activo ? 'Activo' : 'Inactivo' }}</span></td><td>{{ usuario.recursosUsados }}</td><td><div class="actions"><button class="secondary" (click)="abrirPlan(usuario)" [disabled]="bloqueado() || data.cargando()" [attr.aria-label]="'Cambiar plan de ' + usuario.email">Cambiar plan</button><button class="secondary" [class.deactivate]="usuario.activo" (click)="cambiarEstado(usuario)" [disabled]="bloqueado() || data.cargando() || usuario.id === auth.getUsuarioId()" [title]="usuario.id === auth.getUsuarioId() ? 'No puedes desactivar tu propia cuenta desde esta sesión' : ''" [attr.aria-label]="(usuario.activo ? 'Desactivar cuenta ' : 'Activar cuenta ') + usuario.email">{{ usuario.activo ? 'Desactivar' : 'Activar' }}</button></div></td></tr>
+              } @empty { <tr><td colspan="6"><div class="empty"><app-icon name="search" /><strong>{{ data.usuarios().length ? 'No hay coincidencias' : 'No hay usuarios para mostrar' }}</strong><p>{{ data.usuarios().length ? 'Prueba otro texto o cambia los filtros.' : 'Las cuentas registradas aparecerán aquí.' }}</p>@if (data.usuarios().length) { <button class="secondary" (click)="limpiarFiltros()">Limpiar filtros</button> }</div></td></tr> }
+            </tbody></table></div>
+            <div class="table-footer"><span>{{ filtrados().length }} resultados</span><div><button class="secondary" [disabled]="paginaActual() === 1" (click)="pagina.set(paginaActual() - 1)">Anterior</button><span>{{ paginaActual() }} / {{ paginas() }}</span><button class="secondary" [disabled]="paginaActual() === paginas()" (click)="pagina.set(paginaActual() + 1)">Siguiente</button></div></div>
+          </section><p class="data-note">La columna Enlaces muestra el conteo reportado por el servidor; no incluye el cupo mixto de QR. Los cambios confirmados se registran en la auditoría del backend.</p>
+        }
+      }
+    </main><footer>CLINK <span>Administración de cuentas y planes</span></footer>
+  </div>
+</div>

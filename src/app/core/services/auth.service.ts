@@ -33,6 +33,22 @@ export class AuthService {
     return !!this.storage.get('token');
   }
 
+  // Solo orienta la interfaz. La API verifica la firma y los permisos reales.
+  getRol(): AuthResponse['rol'] | null {
+    const token = this.storage.get('token');
+    if (!token) return null;
+    try {
+      const partes = token.split('.');
+      if (partes.length !== 3) return null;
+      const base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');
+      const claims: { rol?: unknown; exp?: unknown } = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+      if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp * 1000 <= Date.now()) return null;
+      return claims.rol === 'ADMIN' || claims.rol === 'CLIENTE' ? claims.rol : null;
+    } catch { return null; }
+  }
+
+  getRutaInicial(): string { return this.getRol() === 'ADMIN' ? '/admin' : '/dashboard'; }
+
   logout(): void {
     this.storage.remove('token');
     this.storage.remove('usuarioId');

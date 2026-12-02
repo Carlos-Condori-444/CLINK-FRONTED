@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import Swal from 'sweetalert2';
+import { DashboardLocalService } from './dashboard-local.service';
 import { DashboardService } from './dashboard.service';
 import { Usuario } from '../../core/models/usuario.model';
 import { CodigoQr, Enlace } from './dashboard.models';
@@ -21,7 +22,7 @@ describe('Planes Free y Premium', () => {
   let data: DashboardService;
   let http: HttpTestingController;
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [DashboardService, provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { data: { tipo: 'etiquetas', vista: 'enlaces' } } } }] });
+    TestBed.configureTestingModule({ providers: [DashboardLocalService, DashboardService, provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { data: { tipo: 'etiquetas', vista: 'enlaces' } } } }] });
     data = TestBed.inject(DashboardService); http = TestBed.inject(HttpTestingController); data.perfil.set(free);
   });
   afterEach(() => { try { http.verify(); } finally { TestBed.resetTestingModule(); vi.restoreAllMocks(); } });
