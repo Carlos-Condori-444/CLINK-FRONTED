@@ -5,5 +5,5 @@ import { AuthService } from '../services/auth.service';
 export const publicGuard: CanActivateFn = () => {
   const authService = inject(AuthService);
   const router = inject(Router);
-  return authService.isAuthenticated() ? router.createUrlTree(['/dashboard']) : true;
+  return authService.isAuthenticated() ? router.createUrlTree([authService.getRutaInicial()]) : true;
 };

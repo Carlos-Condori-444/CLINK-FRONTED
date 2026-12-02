@@ -78,7 +78,7 @@ export class DashboardService {
       qrs: this.http.get<CodigoQr[]>(`${this.api}/qr`)
     }).pipe(
       switchMap(datos => {
-        const consultas = datos.enlaces.map(e => this.http.get<Record<string, number>>(`${this.api}/clicks/enlace/${e.id}/fuente`));
+        const consultas = (datos.perfil.planNombre === 'Plan Premium' ? datos.enlaces : []).map(e => this.http.get<Record<string, number>>(`${this.api}/clicks/enlace/${e.id}/fuente`));
         const fuentes$ = consultas.length ? forkJoin(consultas).pipe(
           map(resultados => {
             const total: Record<string, number> = Object.create(null);

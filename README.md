@@ -54,7 +54,7 @@ src/app/
 ## Módulo de autenticación
 
 - **Registro** (`/registro`): nombre (3-100), email (≤150), password (6-50), confirmar con validador `passwordsIguales`. Éxito → SweetAlert verde → `/login?email=...` prellenado.
-- **Login** (`/login`): lee queryParam `email` en `ngOnInit`. Éxito → guarda token (`clink_token`) e identificador (`clink_usuarioId`) → SweetAlert de bienvenida → `/dashboard`.
+- **Login** (`/login`): lee queryParam `email` en `ngOnInit`. Éxito → guarda token (`clink_token`) e identificador (`clink_usuarioId`) → SweetAlert de bienvenida → `/admin` para ADMIN o `/dashboard` para CLIENTE.
 - **Errores**: siempre vía `extraerMensajeError(err, fallback)` — jamás `err.error.mensaje` directo.
 - **Guards**: `publicGuard` (redirige a `/dashboard` si hay sesión), `authGuard` (redirige a `/login` si no hay sesión).
 - **Sesión**: botón "Cerrar sesión" al pie del panel lateral → borra token e identificador → `/login`.
@@ -74,7 +74,7 @@ Hay dos cuentas locales con rol **CLIENTE**, una con plan Gratuito y otra con Pr
 
 ## Verificación
 
-- **24 pruebas unitarias aprobadas**: autenticación, guards, validaciones, API del dashboard, métricas, límite mixto de recursos, búsqueda, filtros y paginación.
+- **77 pruebas unitarias aprobadas**: autenticación, guards, validaciones, actualización automática, reglas Free/Premium, filtros de organización, administración y almacenamiento local separado por cuenta.
 - Compilación de producción y prerender correctos con `npm run build`. Persiste una advertencia por superar el presupuesto inicial de 500 kB.
 - Pruebas de interfaz en Chrome con API simulada: escritorio, móvil de 390 px, creación, búsqueda, cancelar/confirmar eliminación, navegación, cuenta sin QR y recuperación de errores.
 - Se verificaron el registro, el inicio de sesión y el perfil/plan de las cuentas locales con la API real. La prueba completa del dashboard contra Spring Boot y PostgreSQL sigue pendiente.
@@ -88,3 +88,11 @@ Módulos futuros sin refactor: **etiquetas, campañas, generación de QR, report
 El dashboard incorpora resumen de métricas, gestión de enlaces, estadísticas y consulta/descarga de QR. Consulta [la documentación del dashboard](docs/dashboard.md) para ver rutas, componentes, validación y diferencias pendientes del backend.
 
 La rama local `feature/reglas-planes` añade controles Free/Premium, generación de QR, etiquetas/campañas y exportación Excel para Premium. Consulta [las reglas y pendientes del servidor](docs/reglas-planes.md). No incluye pagos, cambio de plan ni panel ADMIN.
+
+## Administración
+
+La rama local `feature/admin` incorpora `/admin`: listado de usuarios, búsqueda, filtros, cambio de plan y activación/desactivación con confirmación. El login dirige allí a las cuentas ADMIN. Consulta [la guía del panel](docs/admin.md) para los requisitos de acceso, configuración de ids de planes y alcance de las pruebas. No crea cuentas administrativas ni modifica roles desde la interfaz.
+
+## Versión uno con el backend actual
+
+Incluye Canal, edición local de presentación de enlaces y campañas, columnas de etiquetas/campaña, estadísticas Premium y cambio de plan en modal. Consulta [el alcance y las pruebas de V1](docs/frontend-v1.md): las ediciones locales no actualizan el servidor y las columnas solo conocen las asignaciones confirmadas desde este navegador.
