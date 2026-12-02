@@ -1,3 +1,4 @@
+import { environment } from '../../../environments/environment';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -12,7 +13,7 @@ import { OrganizacionComponent } from './components/organizacion.component';
 import { QrFormComponent } from './components/qr-form.component';
 import { DashboardPageComponent } from './dashboard-page.component';
 
-const api = 'http://localhost:8080/api/v1';
+const api = `${environment.apiUrl}/api/v1`;
 const free: Usuario = { id: 1, nombre: 'Demo', email: 'demo@example.com', rol: 'CLIENTE', activo: true, planNombre: 'Plan Gratuito', limiteRecursos: 10, recursosUsados: 999 };
 const premium: Usuario = { ...free, planNombre: 'Plan Premium', limiteRecursos: 999999 };
 const enlace: Enlace = { id: 1, codigo: 'abc', alias: null, nombrePersonal: 'Prueba', urlOriginal: 'https://example.com', urlCorta: 'https://clink.pe/abc', fuente: null, clicsTotal: 0, clicsMovil: 0, clicsDesktop: 0, fechaExpiracion: null, fechaCreacion: '2026-12-01T10:00:00', estado: 'ACTIVO' };
