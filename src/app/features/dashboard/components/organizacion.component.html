@@ -1,0 +1,27 @@
+<header><h1>{{ titulo }}</h1><p>Organiza los enlaces de tus acciones de marketing.</p></header>
+@if (!data.perfil()) {
+  <section class="panel"><p role="status">{{ data.error() || 'Cargando el perfil…' }}</p>@if (data.error()) { <button class="btn btn-outline-secondary" (click)="data.cargar()">Reintentar</button> }</section>
+} @else if (!data.esPremium()) {
+  <section class="panel lock"><h2>🔒 {{ titulo }} · Premium</h2><p>Esta función es exclusiva del plan Premium.</p><button class="btn btn-primary" (click)="upgrade()">Cómo mejorar mi plan</button></section>
+} @else {
+  @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
+  @if (mensaje()) { <p class="alert alert-success" role="status">{{ mensaje() }}</p> }
+  <div class="organization-grid">
+    <section class="panel"><h2>Crear {{ singular }}</h2><form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      <label for="organizacion-nombre">Nombre</label><input id="organizacion-nombre" class="form-control" formControlName="nombre" maxlength="100" /><app-form-error [control]="form.controls.nombre" [reglas]="reglas" />
+      @if (esEtiqueta) { <label for="organizacion-color">Color</label><input id="organizacion-color" type="color" class="form-control form-control-color" formControlName="color" /> }
+      @else { <label for="organizacion-descripcion">Descripción</label><textarea id="organizacion-descripcion" class="form-control" formControlName="descripcion" maxlength="255"></textarea><label for="organizacion-inicio">Fecha de inicio (opcional)</label><input id="organizacion-inicio" class="form-control" type="date" formControlName="fechaInicio" /><label for="organizacion-fin">Fecha de fin (opcional)</label><input id="organizacion-fin" class="form-control" type="date" formControlName="fechaFin" /> }
+      <button class="btn btn-primary mt-3" type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Crear ' + singular }}</button>
+    </form></section>
+    <section class="panel"><h2>{{ titulo }} disponibles</h2><button class="btn btn-outline-secondary btn-sm" (click)="actualizar()" [disabled]="cargando()">Actualizar lista</button>
+      @if (cargando()) { <p role="status">Cargando…</p> }
+      <ul>@for (item of items(); track item.id) { <li><strong>{{ item.nombre }}</strong>@if (esEtiqueta) { <span class="color" [style.background]="item.color"></span> } @if (item.descripcion) { <p>{{ item.descripcion }}</p> } @if (item.fechaInicio || item.fechaFin) { <p>{{ item.fechaInicio || 'Sin inicio' }} — {{ item.fechaFin || 'Sin fin' }}</p> }</li> } @empty { @if (!cargando()) { <li>Aún no tienes {{ titulo.toLowerCase() }}.</li> } }</ul>
+    </section>
+  </div>
+  <section class="panel assign"><h2>Asignar {{ singular }} a un enlace</h2><form [formGroup]="asignacion" (ngSubmit)="asignar()" novalidate>
+    <div><label for="asignar-recurso">{{ titulo }}</label><select id="asignar-recurso" class="form-select" formControlName="recursoId"><option [ngValue]="null">Selecciona un registro</option>@for (item of items(); track item.id) { <option [ngValue]="item.id">{{ item.nombre }}</option> }</select></div>
+    <div><label for="asignar-enlace">Enlace propio activo</label><select id="asignar-enlace" class="form-select" formControlName="enlaceId"><option [ngValue]="null">Selecciona un enlace</option>@for (enlace of data.enlacesActivos(); track enlace.id) { <option [ngValue]="enlace.id">{{ enlace.nombrePersonal || enlace.urlCorta }}</option> }</select></div>
+    <button class="btn btn-primary" type="submit" [disabled]="asignando() || !items().length || !data.enlacesActivos().length">{{ asignando() ? 'Asignando…' : 'Asignar' }}</button>
+    @if (asignacion.invalid && asignacion.touched) { <p class="text-danger">Selecciona un registro y un enlace.</p> }
+  </form></section>
+}

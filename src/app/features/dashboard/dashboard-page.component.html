@@ -1,7 +1,9 @@
 <section class="heading">
   <div><div class="eyebrow">DASHBOARD</div><h1>{{ titulos[vista] }}</h1><p>{{ descripciones[vista] }}</p></div>
   <div class="heading-actions"><button class="secondary" (click)="data.cargar()" [disabled]="data.cargando()" aria-label="Actualizar datos" title="Actualizar datos"><app-icon name="refresh" /><span>Actualizar</span></button>
+    @if ((vista === 'resumen' || vista === 'enlaces' || vista === 'estadisticas') && data.esPremium()) { <button class="secondary" (click)="exportar()" [disabled]="exportando() || !data.perfil()">{{ exportando() ? 'Exportando…' : 'Exportar Excel' }}</button> }
     @if (vista === 'resumen' || vista === 'enlaces') { <button class="primary" (click)="mostrarFormulario.set(true)" [disabled]="!data.puedeCrear()"><app-icon name="plus" /> Crear enlace</button> }
+    @if (vista === 'qr') { <button class="primary" (click)="mostrarFormularioQr.set(true)" [disabled]="!data.puedeCrear()"><app-icon name="plus" /> Crear QR</button> }
   </div>
 </section>
 @if (data.ultimaActualizacion(); as fecha) {
@@ -24,7 +26,10 @@
   @if (mostrarFormulario()) {
     <app-enlace-form [guardando]="guardando()" [permitido]="data.puedeCrear()" [error]="errorFormulario()" (guardar)="crear($event)" (cancelar)="mostrarFormulario.set(false); errorFormulario.set('')" />
   }
-  @if (data.usados() >= data.limite() && (vista === 'resumen' || vista === 'enlaces')) { <div class="limit-notice" role="status">Alcanzaste los {{ data.limite() }} recursos de tu plan. Puedes eliminar un enlace para liberar espacio.</div> }
+  @if (data.limiteAlcanzado()) { <div class="limit-notice" role="status">Alcanzaste el límite de {{ data.limite() }} recursos de tu plan. Elimina uno para liberar espacio.</div> }
+  @if (vista === 'qr' && mostrarFormularioQr()) {
+    <app-qr-form [esPremium]="data.esPremium()" [permitido]="data.puedeCrear()" [enlaces]="data.enlacesActivos()" [guardando]="guardandoQr()" [error]="errorQr()" (guardar)="crearQr($event)" (cancelar)="mostrarFormularioQr.set(false); errorQr.set('')" />
+  }
   @if (vista === 'resumen') {
     <app-dashboard-welcome [nombre]="data.perfil()!.nombre" [permitido]="data.puedeCrear()" (crear)="mostrarFormulario.set(true)" />
   }

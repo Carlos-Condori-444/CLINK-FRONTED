@@ -2,12 +2,12 @@ import { HttpClient } from '@angular/common/http';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription, catchError, filter, finalize, forkJoin, fromEvent, map, merge, of, switchMap, tap, timer } from 'rxjs';
+import { Observable, Subscription, catchError, defer, filter, finalize, forkJoin, fromEvent, map, merge, of, switchMap, tap, throwError, timer } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
 import { Usuario } from '../../core/models/usuario.model';
 import { extraerMensajeError } from '../../core/models/api-error.model';
-import { CodigoQr, CrearEnlace, Enlace, estadoActual } from './dashboard.models';
+import { Campana, CodigoQr, CrearEnlace, CrearQr, Enlace, Etiqueta, estadoActual, esUrlDeEnlacePropio } from './dashboard.models';
 
 @Injectable()
 export class DashboardService {
@@ -27,13 +27,16 @@ export class DashboardService {
   readonly error = signal('');
   readonly ultimaActualizacion = signal<Date | null>(null);
   readonly intervaloActualizacion = 15_000;
+  readonly ahora = signal(Date.now());
+  readonly esPremium = computed(() => this.perfil()?.planNombre === 'Plan Premium');
   readonly sesionIncompleta = computed(() => !this.auth.getUsuarioId());
   readonly totalClics = computed(() => this.enlaces().reduce((s, e) => s + e.clicsTotal, 0));
-  readonly activos = computed(() => this.enlaces().filter(e => estadoActual(e) === 'ACTIVO').length);
-  // El perfil actual cuenta solo enlaces; el requisito incluye QR activos.
-  readonly usados = computed(() => this.enlaces().length + this.qrs().filter(q => q.activo).length);
-  readonly limite = computed(() => this.perfil()?.limiteRecursos ?? 0);
-  readonly puedeCrear = computed(() => !!this.perfil() && !this.error() && this.usados() < this.limite());
+  readonly enlacesActivos = computed(() => this.enlaces().filter(e => estadoActual(e, this.ahora()) === 'ACTIVO'));
+  readonly activos = computed(() => this.enlacesActivos().length);
+  readonly usados = computed(() => this.activos() + this.qrs().filter(q => q.activo && q.tipo === 'INDEPENDIENTE').length);
+  readonly limite = computed(() => Math.max(0, Math.min(10, this.perfil()?.limiteRecursos ?? 0)));
+  readonly limiteAlcanzado = computed(() => !!this.perfil() && !this.esPremium() && this.usados() >= this.limite());
+  readonly puedeCrear = computed(() => !!this.perfil()?.activo && !this.error() && !this.limiteAlcanzado());
   readonly dispositivos = computed(() => {
     const movil = this.enlaces().reduce((s, e) => s + e.clicsMovil, 0);
     const desktop = this.enlaces().reduce((s, e) => s + e.clicsDesktop, 0);
@@ -63,6 +66,7 @@ export class DashboardService {
   }
 
   cargar(): void {
+    this.ahora.set(Date.now());
     if (this.cargando()) return;
     const id = this.auth.getUsuarioId();
     if (!id) { this.error.set('Vuelve a iniciar sesión para cargar los datos de tu cuenta.'); return; }
@@ -94,13 +98,16 @@ export class DashboardService {
         this.enlaces.set([...datos.enlaces].sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion)));
         this.qrs.set(datos.qrs);
         this.fuentes.set(datos.fuentes);
+        this.ahora.set(Date.now());
         this.ultimaActualizacion.set(new Date());
       },
       error: err => this.error.set(extraerMensajeError(err, 'No pudimos cargar tu dashboard. Comprueba la conexión e inténtalo de nuevo.'))
     });
   }
   crear(data: CrearEnlace) {
-    return this.http.post<Enlace>(`${this.api}/enlaces`, data).pipe(
+    return defer(() => this.puedeCrear()
+      ? this.http.post<Enlace>(`${this.api}/enlaces`, data)
+      : throwError(() => new Error('No hay cupo disponible o el perfil no está disponible.'))).pipe(
       tap(enlace => {
         // Una consulta iniciada antes de guardar no debe sobrescribir el resultado nuevo.
         this.recarga?.unsubscribe();
@@ -117,4 +124,31 @@ export class DashboardService {
     );
   }
   descargarQr(id: number) { return this.http.get(`${this.api}/qr/${id}/descargar`, { responseType: 'blob' }); }
+  crearQr(data: CrearQr) {
+    return defer(() => {
+      if (!this.puedeCrear() || (data.tipo === 'ENLACE' && !this.esPremium())) {
+        return throwError(() => new Error('El tipo de QR no está permitido para tu plan o no tienes cupo.'));
+      }
+      if (data.tipo === 'INDEPENDIENTE' && esUrlDeEnlacePropio(data.urlDestino ?? '', this.enlaces())) {
+        return throwError(() => new Error('Para un enlace propio, utiliza el tipo QR de enlace propio (Premium).'));
+      }
+      if (data.tipo === 'ENLACE' && !this.enlacesActivos().some(e => e.id === data.enlaceId)) {
+        return throwError(() => new Error('Selecciona un enlace propio activo.'));
+      }
+      return this.http.post<CodigoQr>(`${this.api}/qr`, data);
+    }).pipe(tap(qr => { this.recarga?.unsubscribe(); this.qrs.update(qrs => [qr, ...qrs]); }));
+  }
+  private premium<T>(operacion: () => Observable<T>): Observable<T> {
+    return defer(() => this.esPremium() && this.perfil()?.activo
+      ? operacion() : throwError(() => new Error('Esta función es exclusiva del plan Premium.')));
+  }
+  listarEtiquetas() { return this.premium(() => this.http.get<Etiqueta[]>(`${this.api}/etiquetas`)); }
+  crearEtiqueta(nombre: string, color: string) { return this.premium(() => this.http.post<Etiqueta>(`${this.api}/etiquetas`, { nombre, color })); }
+  eliminarEtiqueta(id: number) { return this.premium(() => this.http.delete<void>(`${this.api}/etiquetas/${id}`)); }
+  asignarEtiqueta(enlaceId: number, etiquetaId: number) { return this.premium(() => this.http.post<void>(`${this.api}/etiquetas/enlace/${enlaceId}/etiqueta/${etiquetaId}`, {})); }
+  listarCampanas() { return this.premium(() => this.http.get<Campana[]>(`${this.api}/campanas`)); }
+  crearCampana(data: { nombre: string; descripcion?: string; fechaInicio?: string; fechaFin?: string }) { return this.premium(() => this.http.post<Campana>(`${this.api}/campanas`, data)); }
+  eliminarCampana(id: number) { return this.premium(() => this.http.delete<void>(`${this.api}/campanas/${id}`)); }
+  asignarCampana(enlaceId: number, campanaId: number) { return this.premium(() => this.http.post<void>(`${this.api}/campanas/${campanaId}/enlace/${enlaceId}`, {})); }
+  exportarExcel() { return this.premium(() => this.http.get(`${this.api}/reportes/excel`, { responseType: 'blob' })); }
 }

@@ -7,7 +7,9 @@ import Swal from 'sweetalert2';
 import { AuthService } from '../../core/services/auth.service';
 import { extraerMensajeError } from '../../core/models/api-error.model';
 import { DashboardService } from './dashboard.service';
-import { CodigoQr, CrearEnlace, Enlace, estadoActual } from './dashboard.models';
+import { CodigoQr, CrearEnlace, CrearQr, Enlace, estadoActual } from './dashboard.models';
+import { QrFormComponent } from './components/qr-form.component';
+import { descargarArchivo, mostrarUpgrade } from './plan.utils';
 import { DashboardWelcomeComponent } from './components/dashboard-welcome.component';
 import { DashboardAnalyticsComponent } from './components/dashboard-analytics.component';
 import { DashboardQrComponent } from './components/dashboard-qr.component';
@@ -18,7 +20,7 @@ import { EnlacesTableComponent } from './components/enlaces-table.component';
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [DatePipe, DashboardQrComponent, DashboardWelcomeComponent, DashboardAnalyticsComponent, RouterLink, IconComponent, MetricCardComponent, EnlaceFormComponent, EnlacesTableComponent],
+  imports: [QrFormComponent, DatePipe, DashboardQrComponent, DashboardWelcomeComponent, DashboardAnalyticsComponent, RouterLink, IconComponent, MetricCardComponent, EnlaceFormComponent, EnlacesTableComponent],
   templateUrl: './dashboard-page.component.html',
   styleUrl: './dashboard-page.component.scss'
 })
@@ -36,6 +38,10 @@ export class DashboardPageComponent {
     qr: 'Tus conexiones del mundo físico al digital.'
   };
   readonly mostrarFormulario = signal(false);
+  readonly mostrarFormularioQr = signal(false);
+  readonly guardandoQr = signal(false);
+  readonly errorQr = signal('');
+  readonly exportando = signal(false);
   readonly guardando = signal(false);
   readonly eliminando = signal(false);
   readonly descargando = signal<number | null>(null);
@@ -45,6 +51,7 @@ export class DashboardPageComponent {
   readonly filtroEstado = signal('TODOS');
   readonly pagina = signal(1);
   readonly porPagina = 8;
+  readonly mostrarUpgrade = mostrarUpgrade;
   readonly filtrados = computed(() => {
     const busqueda = this.busqueda().trim().toLocaleLowerCase();
     return this.data.enlaces().filter(e => (this.filtroEstado() === 'TODOS' || estadoActual(e) === this.filtroEstado()) &&
@@ -64,6 +71,24 @@ export class DashboardPageComponent {
     this.data.crear(data).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.guardando.set(false))).subscribe({
       next: () => { this.mostrarFormulario.set(false); this.mensaje.set('Tu enlace está listo para compartir.'); this.data.cargar(); },
       error: err => this.errorFormulario.set(extraerMensajeError(err, 'No pudimos crear el enlace. Inténtalo de nuevo.'))
+    });
+  }
+  crearQr(data: CrearQr): void {
+    if (data.tipo === 'ENLACE' && !this.data.esPremium()) { mostrarUpgrade('El QR de enlace propio'); return; }
+    if (this.guardandoQr() || !this.data.puedeCrear()) return;
+    this.guardandoQr.set(true); this.errorQr.set('');
+    this.data.crearQr(data).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.guardandoQr.set(false))).subscribe({
+      next: () => { this.mostrarFormularioQr.set(false); this.mensaje.set('Código QR generado.'); this.data.cargar(); },
+      error: err => this.errorQr.set(extraerMensajeError(err, 'No pudimos generar el QR. Comprueba el cupo y tu plan.'))
+    });
+  }
+  exportar(): void {
+    if (!this.data.esPremium()) { mostrarUpgrade('La exportación a Excel'); return; }
+    if (this.exportando()) return;
+    this.exportando.set(true);
+    this.data.exportarExcel().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.exportando.set(false))).subscribe({
+      next: archivo => { descargarArchivo(archivo, 'clink-enlaces.xlsx'); this.mensaje.set('Descarga de Excel iniciada.'); },
+      error: err => this.mensaje.set(extraerMensajeError(err, 'No pudimos exportar el reporte.'))
     });
   }
   async eliminar(enlace: Enlace): Promise<void> {
@@ -87,10 +112,7 @@ export class DashboardPageComponent {
     this.descargando.set(qr.id);
     this.data.descargarQr(qr.id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.descargando.set(null))).subscribe({
       next: archivo => {
-        const url = URL.createObjectURL(archivo);
-        const enlace = document.createElement('a');
-        enlace.href = url; enlace.download = `clink-qr-${qr.codigo}.png`; enlace.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        descargarArchivo(archivo, `clink-qr-${qr.codigo}.png`);
         this.mensaje.set('Descarga del QR iniciada.');
       },
       error: err => this.mensaje.set(extraerMensajeError(err, 'No pudimos descargar el QR.'))

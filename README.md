@@ -86,3 +86,5 @@ Módulos futuros sin refactor: **etiquetas, campañas, generación de QR, report
 ## Dashboard
 
 El dashboard incorpora resumen de métricas, gestión de enlaces, estadísticas y consulta/descarga de QR. Consulta [la documentación del dashboard](docs/dashboard.md) para ver rutas, componentes, validación y diferencias pendientes del backend.
+
+La rama local `feature/reglas-planes` añade controles Free/Premium, generación de QR, etiquetas/campañas y exportación Excel para Premium. Consulta [las reglas y pendientes del servidor](docs/reglas-planes.md). No incluye pagos, cambio de plan ni panel ADMIN.

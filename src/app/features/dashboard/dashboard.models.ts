@@ -30,6 +30,33 @@ export interface CodigoQr {
   fechaCreacion: string;
   activo: boolean;
 }
+export interface CrearQr {
+  tipo: 'INDEPENDIENTE' | 'ENLACE';
+  urlDestino?: string;
+  enlaceId?: number;
+}
+export interface Etiqueta {
+  id: number;
+  nombre: string;
+  color: string | null;
+  fechaCreacion: string;
+}
+export interface Campana {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  fechaInicio: string | null;
+  fechaFin: string | null;
+  activo: boolean;
+}
+export function esUrlDeEnlacePropio(url: string, enlaces: Enlace[]): boolean {
+  const normalizar = (valor: string): string => {
+    try { const u = new URL(valor); return u.origin + u.pathname.replace(/\/$/, ''); }
+    catch { return ''; }
+  };
+  const destino = normalizar(url);
+  return !!destino && enlaces.some(e => normalizar(e.urlCorta) === destino);
+}
 export function estadoActual(enlace: Enlace, ahora = Date.now()): EstadoEnlace {
   if (enlace.estado === 'ACTIVO' && enlace.fechaExpiracion &&
       new Date(enlace.fechaExpiracion).getTime() <= ahora) return 'EXPIRADO';

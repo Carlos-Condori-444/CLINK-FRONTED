@@ -5,19 +5,27 @@
     <div class="workspace-label">TU ESPACIO DE TRABAJO</div>
     <nav>
       @for (item of navegacion; track item.ruta) {
+        @if (item.premium && !data.esPremium()) {
+          <button type="button" class="premium-lock" (click)="mostrarUpgrade(item.titulo)"><app-icon [name]="item.icono" />{{ item.titulo }} <small>🔒 Premium</small></button>
+        } @else {
         <a [routerLink]="item.ruta" routerLinkActive="selected" [routerLinkActiveOptions]="{ exact: item.exacta }" ariaCurrentWhenActive="page" (click)="menuAbierto.set(false)">
           <app-icon [name]="item.icono" /> {{ item.titulo }}
-          @if (item.icono === 'link' && data.perfil()) { <span class="nav-count">{{ data.enlaces().length }}</span> }
+          @if (item.ruta === '/dashboard/enlaces' && data.perfil()) { <span class="nav-count">{{ data.enlaces().length }}</span> }
         </a>
+        }
       }
     </nav>
     <div class="sidebar-bottom">
       @if (data.perfil(); as perfil) {
         <section class="plan-card" aria-label="Consumo de tu plan">
           <div class="plan-title"><app-icon name="spark" /> {{ perfil.planNombre }}</div>
-          <p>{{ data.usados() }} de {{ data.limite() }} recursos utilizados</p>
-          <progress [value]="data.usados()" [max]="data.limite()" aria-label="Recursos utilizados"></progress>
-          <small>Enlaces y códigos QR activos</small>
+          @if (data.esPremium()) {
+            <p>{{ data.usados() }} recursos utilizados · Sin límite funcional</p>
+          } @else {
+            <p>{{ data.usados() }} de {{ data.limite() }} recursos utilizados</p>
+            <progress [value]="data.usados()" [max]="data.limite()" aria-label="Recursos utilizados"></progress>
+          }
+          <small>Enlaces activos y QR independientes activos</small>
         </section>
       }
       <div class="account">
