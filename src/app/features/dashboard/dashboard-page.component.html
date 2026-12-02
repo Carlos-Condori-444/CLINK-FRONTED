@@ -4,10 +4,18 @@
     @if (vista === 'resumen' || vista === 'enlaces') { <button class="primary" (click)="mostrarFormulario.set(true)" [disabled]="!data.puedeCrear()"><app-icon name="plus" /> Crear enlace</button> }
   </div>
 </section>
+@if (data.ultimaActualizacion(); as fecha) {
+  <div class="sync-status">Última actualización: {{ fecha | date:'HH:mm:ss' }} · Automática cada {{ data.intervaloActualizacion / 1000 }} s mientras estás en esta pestaña.
+    @if (data.cargando()) { <span role="status">Actualizando…</span> }
+  </div>
+}
 @if (mensaje()) { <div class="notice" role="status">{{ mensaje() }}<button (click)="mensaje.set('')" aria-label="Cerrar mensaje"><app-icon name="close" /></button></div> }
-@if (data.cargando()) {
+@if (data.perfil() && data.error()) {
+  <div class="limit-notice" role="status">No pudimos actualizar los datos: {{ data.error() }} Conservamos la última información disponible.<button class="secondary" (click)="data.cargar()" [disabled]="data.cargando()">Reintentar</button></div>
+}
+@if (data.cargando() && !data.perfil()) {
   <div class="loading" role="status"><span class="spinner-border spinner-border-sm"></span> Cargando tus conexiones…</div>
-} @else if (data.error()) {
+} @else if (data.error() && !data.perfil()) {
   <section class="error-panel" role="alert"><span class="state-icon"><app-icon name="link" /></span><h2>No pudimos abrir tu espacio</h2><p>{{ data.error() }}</p>
     @if (data.sesionIncompleta()) { <button class="primary" (click)="volverLogin()">Volver a iniciar sesión <app-icon name="arrow" /></button> }
     @else { <button class="primary" (click)="data.cargar()"><app-icon name="refresh" /> Reintentar</button> }
@@ -16,7 +24,7 @@
   @if (mostrarFormulario()) {
     <app-enlace-form [guardando]="guardando()" [permitido]="data.puedeCrear()" [error]="errorFormulario()" (guardar)="crear($event)" (cancelar)="mostrarFormulario.set(false); errorFormulario.set('')" />
   }
-  @if (!data.puedeCrear() && (vista === 'resumen' || vista === 'enlaces')) { <div class="limit-notice" role="status">Alcanzaste los {{ data.limite() }} recursos de tu plan. Puedes eliminar un enlace para liberar espacio.</div> }
+  @if (data.usados() >= data.limite() && (vista === 'resumen' || vista === 'enlaces')) { <div class="limit-notice" role="status">Alcanzaste los {{ data.limite() }} recursos de tu plan. Puedes eliminar un enlace para liberar espacio.</div> }
   @if (vista === 'resumen') {
     <app-dashboard-welcome [nombre]="data.perfil()!.nombre" [permitido]="data.puedeCrear()" (crear)="mostrarFormulario.set(true)" />
   }
